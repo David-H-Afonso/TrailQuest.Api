@@ -1,6 +1,6 @@
 # TrailQuest API
 
-[English](README.md) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Licencia](LICENSE)
+[English](README.md) · [Cliente web](https://github.com/David-H-Afonso/TrailQuest.Front) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Licencia](LICENSE)
 
 Archivo privado de actividad y aventuras a pie, alojado por ti. Los pasos diarios hacen avanzar un único pasaporte virtual activo por perfil; cada usuario puede guardar salud y actividad de Garmin, importar FIT/GPX/TCX, conseguir sellos y compartir voluntariamente con sus amistades. Salir de un pasaporte conserva su avance y sus sellos. SQLite es la fuente de datos; abrir una pantalla nunca inicia una importación externa.
 
@@ -11,6 +11,8 @@ Este es el **repositorio independiente del backend**. La aplicación React y la 
 Necesitas el **SDK .NET 10 fijado** en `global.json` o un parche compatible de esa banda. Para Docker no hace falta instalar el SDK en el servidor.
 
 ```bash
+git clone https://github.com/David-H-Afonso/TrailQuest.Api.git
+cd TrailQuest.Api
 dotnet restore TrailQuest.Api.sln --locked-mode
 dotnet run --project TrailQuest.Api.csproj --no-launch-profile -- --urls http://127.0.0.1:5187
 ```
