@@ -110,7 +110,9 @@ public sealed class AccountSecurityTests
     {
         using var app = new LocalAppFactory();
         using var client = app.CreateLocalClient();
-        app.Clock.Now = app.Clock.Now.AddHours(9);
+        app.Clock.Now = app.Clock.Now.AddDays(364);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/profiles/personal/dashboard")).StatusCode);
+        app.Clock.Now = app.Clock.Now.AddDays(2);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/profiles/personal/dashboard")).StatusCode);
         using var tampered = app.CreateAnonymousClient();
         tampered.DefaultRequestHeaders.Add("Cookie", "trailquest.session=fixture-invalid-ticket");
@@ -118,7 +120,7 @@ public sealed class AccountSecurityTests
     }
 
     [Fact]
-    public async Task Password_change_revokes_all_sessions_and_hashes_are_not_returned()
+    public async Task Password_change_revokes_other_sessions_and_hashes_are_not_returned()
     {
         using var app = new LocalAppFactory();
         using var first = app.CreateLocalClient();
@@ -126,6 +128,7 @@ public sealed class AccountSecurityTests
         const string replacement = "Another fixture passphrase 81!";
         (await first.PostAsJsonAsync("/api/v1/auth/password", new { currentPassword = LocalAppFactory.FixturePassword, newPassword = replacement })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/v1/profiles/personal/dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/api/v1/profiles/personal/dashboard")).StatusCode);
         using var login = app.CreateAnonymousClient();
         (await login.PostAsJsonAsync("/api/v1/auth/login", new { username = "fixture-owner", password = replacement })).EnsureSuccessStatusCode();
         var text = await login.GetStringAsync("/api/v1/auth/session");
@@ -135,6 +138,68 @@ public sealed class AccountSecurityTests
         var stored = await scope.ServiceProvider.GetRequiredService<TrailQuestDbContext>().Users.Select(x => x.PasswordHash).SingleAsync();
         Assert.NotEqual(replacement, stored);
         Assert.NotEqual(LocalAppFactory.FixturePassword, stored);
+    }
+
+    [Fact]
+    public async Task Email_opens_the_same_account_and_belongs_to_one_person()
+    {
+        using var app = new LocalAppFactory();
+        using var owner = app.CreateLocalClient();
+        using var member = await app.CreateMemberAsync(owner, "member-mail");
+        var updated = await (await owner.PutAsJsonAsync("/api/v1/auth/email", new { email = " Owner@Example.test " })).Content.ReadFromJsonAsync<UserDto>();
+        Assert.Equal("owner@example.test", updated!.Email);
+        Assert.Equal(HttpStatusCode.Conflict, (await member.PutAsJsonAsync("/api/v1/auth/email", new { email = "OWNER@example.test" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await member.PutAsJsonAsync("/api/v1/auth/email", new { email = "nope" })).StatusCode);
+
+        using var login = app.CreateAnonymousClient();
+        var session = await (await login.PostAsJsonAsync("/api/v1/auth/login", new { username = "OWNER@example.test", password = LocalAppFactory.FixturePassword })).Content.ReadFromJsonAsync<SessionDto>();
+        Assert.Equal(updated.Id, session!.User!.Id);
+        (await owner.PutAsJsonAsync("/api/v1/auth/email", new { email = "" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await login.PostAsJsonAsync("/api/v1/auth/login", new { username = "owner@example.test", password = LocalAppFactory.FixturePassword })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sessions_last_a_year_and_can_be_listed_and_closed_only_by_their_user()
+    {
+        using var app = new LocalAppFactory();
+        using var phone = app.CreateLocalClient();
+        using var pc = app.CreateAnonymousClient();
+        pc.DefaultRequestHeaders.Add("User-Agent", "fixture-pc");
+        var signedIn = await pc.PostAsJsonAsync("/api/v1/auth/login", new { username = "fixture-owner", password = LocalAppFactory.FixturePassword });
+        Assert.Contains("max-age=31536000", signedIn.Headers.GetValues("Set-Cookie").Single(), StringComparison.OrdinalIgnoreCase);
+        using var member = await app.CreateMemberAsync(phone, "member-sessions");
+
+        var sessions = await pc.GetFromJsonAsync<UserSessionDto[]>("/api/v1/auth/sessions");
+        Assert.Equal(2, sessions!.Length);
+        Assert.Equal("fixture-pc", Assert.Single(sessions, x => x.IsCurrent).Device);
+        var other = Assert.Single(sessions, x => !x.IsCurrent);
+        Assert.Equal(HttpStatusCode.NotFound, (await member.DeleteAsync($"/api/v1/auth/sessions/{other.Id}")).StatusCode);
+        (await pc.DeleteAsync($"/api/v1/auth/sessions/{other.Id}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await phone.GetAsync("/api/v1/auth/sessions")).StatusCode);
+
+        using var tablet = app.CreateLocalClient();
+        (await pc.DeleteAsync("/api/v1/auth/sessions")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await tablet.GetAsync("/api/v1/auth/sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/v1/auth/sessions")).StatusCode);
+
+        var logout = await pc.PostAsJsonAsync("/api/v1/auth/logout", new { });
+        Assert.DoesNotContain("max-age=31536000", logout.Headers.GetValues("Set-Cookie").Single(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Owner_can_set_any_password_even_a_short_one_and_it_closes_that_users_sessions()
+    {
+        using var app = new LocalAppFactory();
+        using var owner = app.CreateLocalClient();
+        using var member = await app.CreateMemberAsync(owner, "member-reset");
+        var id = (await member.GetFromJsonAsync<SessionDto>("/api/v1/auth/session"))!.User!.Id;
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync($"/api/v1/auth/users/{id}/password", new { password = "1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync($"/api/v1/auth/users/{id}/password", new { password = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsJsonAsync("/api/v1/auth/users/missing/password", new { password = "1" })).StatusCode);
+        (await owner.PostAsJsonAsync($"/api/v1/auth/users/{id}/password", new { password = "1" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await member.GetAsync("/api/v1/auth/sessions")).StatusCode);
+        (await member.PostAsJsonAsync("/api/v1/auth/login", new { username = "member-reset", password = "1" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/v1/auth/sessions")).StatusCode);
     }
 
     [Fact]

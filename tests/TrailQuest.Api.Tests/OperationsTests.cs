@@ -123,6 +123,6 @@ public sealed class OperationsTests
         (await anonymous.GetAsync("/health/ready")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/profiles/personal/dashboard")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/api/v1/unknown-endpoint")).StatusCode);
-        Assert.Equal("1.0.0", (await anonymous.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/v1/health")).GetProperty("version").GetString());
+        Assert.Equal("1.1.0", (await anonymous.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/v1/health")).GetProperty("version").GetString());
     }
 }

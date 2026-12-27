@@ -152,7 +152,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.Cookie.Path = "/";
-    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.ExpireTimeSpan = AccountService.SessionLifetime;
+    options.Cookie.MaxAge = AccountService.SessionLifetime; // Kept when the browser closes.
     options.SlidingExpiration = false;
     options.Events.OnRedirectToLogin = context =>
     {

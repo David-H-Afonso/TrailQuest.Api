@@ -90,4 +90,4 @@ x-casaos:
   scheme: https
   index: /
   icon: https://${TRAILQUEST_PUBLIC_HOST}:${TRAILQUEST_PUBLIC_HTTPS_PORT:-443}/favicon.svg
-  version: "1.0.0"
+  version: "1.1.0"

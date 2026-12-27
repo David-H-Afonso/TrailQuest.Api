@@ -72,6 +72,8 @@ public sealed class TrailQuestDbContext(DbContextOptions<TrailQuestDbContext> op
             entity.ToTable("users");
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => x.NormalizedUsername).IsUnique();
+            entity.HasIndex(x => x.Email).IsUnique();
+            entity.Property(x => x.Email).HasMaxLength(254);
             entity.Property(x => x.Username).HasMaxLength(32);
             entity.Property(x => x.NormalizedUsername).HasMaxLength(32);
             entity.Property(x => x.DisplayName).HasMaxLength(60);
@@ -80,6 +82,7 @@ public sealed class TrailQuestDbContext(DbContextOptions<TrailQuestDbContext> op
         {
             entity.ToTable("user_sessions");
             entity.HasKey(x => x.IdHash);
+            entity.Property(x => x.Device).HasMaxLength(256);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<GarminConnection>(entity =>

@@ -16,6 +16,8 @@ public sealed class AccountService(
     TrailQuestDbContext db, IPasswordHasher<AppUser> passwords, TimeProvider clock,
     LocalMutationGate gate, AdventureService adventures, CurrentUser current)
 {
+    public static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(365);
+
     public async Task<SessionDto> GetSessionAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         var id = principal.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -67,15 +69,16 @@ public sealed class AccountService(
         finally { gate.Semaphore.Release(); }
     }
 
-    public async Task<ClaimsPrincipal> LoginAsync(LoginRequest request, ClaimsPrincipal previous, CancellationToken cancellationToken)
+    public async Task<ClaimsPrincipal> LoginAsync(LoginRequest request, ClaimsPrincipal previous, string? device, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Username) || request.Username.Length > 64 || string.IsNullOrEmpty(request.Password) || request.Password.Length > 128)
+        if (string.IsNullOrWhiteSpace(request.Username) || request.Username.Length > 254 || string.IsNullOrEmpty(request.Password) || request.Password.Length > 128)
             throw InvalidCredentials();
         await gate.Semaphore.WaitAsync(cancellationToken);
         try
         {
             var normalized = request.Username.Trim().ToUpperInvariant();
-            var user = await db.Users.SingleOrDefaultAsync(x => x.NormalizedUsername == normalized, cancellationToken);
+            var email = request.Username.Trim().ToLowerInvariant();
+            var user = await db.Users.SingleOrDefaultAsync(x => x.NormalizedUsername == normalized || x.Email == email, cancellationToken);
             if (user is null)
             {
                 // Equal-cost work prevents the fast unknown-account path from becoming an enumeration signal.
@@ -95,7 +98,7 @@ public sealed class AccountService(
             user.FailedLogins = 0;
             user.LockedUntilUtc = null;
             await RevokeSessionAsync(previous, cancellationToken);
-            var principal = NewSession(user);
+            var principal = NewSession(user, device);
             await db.SaveChangesAsync(cancellationToken);
             return principal;
         }
@@ -109,7 +112,73 @@ public sealed class AccountService(
         if (sessionId is null || userId is null) return false;
         var hash = HashSession(sessionId);
         var session = await db.Sessions.AsNoTracking().SingleOrDefaultAsync(x => x.IdHash == hash && x.UserId == userId, cancellationToken);
-        return session is not null && session.ExpiresAtUtc > clock.GetUtcNow();
+        var now = clock.GetUtcNow();
+        if (session is null || session.ExpiresAtUtc <= now) return false;
+        if (now - session.LastUsedAtUtc > TimeSpan.FromHours(1))
+            await db.Sessions.Where(x => x.IdHash == hash).ExecuteUpdateAsync(set => set.SetProperty(x => x.LastUsedAtUtc, now), cancellationToken);
+        return true;
+    }
+
+    // The identifier shown is the hash of the cookie secret, which cannot be turned back into a session.
+    public async Task<IReadOnlyList<UserSessionDto>> ListSessionsAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+        var mine = CurrentSessionHash(principal);
+        var now = clock.GetUtcNow();
+        var sessions = await db.Sessions.AsNoTracking().Where(x => x.UserId == current.Id).ToListAsync(cancellationToken);
+        return sessions.Where(x => x.ExpiresAtUtc > now).OrderByDescending(x => x.LastUsedAtUtc)
+            .Select(x => new UserSessionDto(x.IdHash, x.Device, x.CreatedAtUtc, x.LastUsedAtUtc, x.IdHash == mine)).ToList();
+    }
+
+    public async Task CloseSessionAsync(string id, CancellationToken cancellationToken)
+    {
+        if (await db.Sessions.Where(x => x.IdHash == id && x.UserId == current.Id).ExecuteDeleteAsync(cancellationToken) == 0)
+            throw new AppException("session_not_found", 404, "This session is no longer open.");
+    }
+
+    public Task CloseOtherSessionsAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+        var mine = CurrentSessionHash(principal);
+        return db.Sessions.Where(x => x.UserId == current.Id && x.IdHash != mine).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task<UserDto> UpdateEmailAsync(UpdateEmailRequest request, CancellationToken cancellationToken)
+    {
+        var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim().ToLowerInvariant();
+        if (email is not null && (email.Length > 254 || !Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+$")))
+            throw new AppException("invalid_email", 400, "Use a valid email address.");
+        await gate.Semaphore.WaitAsync(cancellationToken);
+        try
+        {
+            if (email is not null && await db.Users.AnyAsync(x => x.Email == email && x.Id != current.Id, cancellationToken))
+                throw new AppException("email_unavailable", 409, "Another account already uses that email.");
+            var user = await db.Users.SingleAsync(x => x.Id == current.Id, cancellationToken);
+            user.Email = email;
+            await db.SaveChangesAsync(cancellationToken);
+            return ToDto(user);
+        }
+        finally { gate.Semaphore.Release(); }
+    }
+
+    public async Task ResetPasswordAsync(string userId, ResetPasswordRequest request, ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+        ValidatePassword(request.Password);
+        await gate.Semaphore.WaitAsync(cancellationToken);
+        try
+        {
+            var actor = await db.Users.AsNoTracking().SingleAsync(x => x.Id == current.Id, cancellationToken);
+            if (!actor.IsOwner) throw new AppException("owner_required", 403, "Only the owner can change other passwords.");
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var user = await db.Users.SingleOrDefaultAsync(x => x.Id == userId, cancellationToken)
+                ?? throw new AppException("user_not_found", 404, "This account does not exist.");
+            user.PasswordHash = passwords.HashPassword(user, request.Password);
+            user.FailedLogins = 0;
+            user.LockedUntilUtc = null;
+            var mine = CurrentSessionHash(principal);
+            await db.Sessions.Where(x => x.UserId == user.Id && x.IdHash != mine).ExecuteDeleteAsync(cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        finally { gate.Semaphore.Release(); }
     }
 
     public async Task LogoutAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
@@ -119,7 +188,7 @@ public sealed class AccountService(
         finally { gate.Semaphore.Release(); }
     }
 
-    public async Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken)
+    public async Task ChangePasswordAsync(ChangePasswordRequest request, ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         ValidatePassword(request.NewPassword);
         if (string.IsNullOrEmpty(request.CurrentPassword) || request.CurrentPassword.Length > 128) throw InvalidCredentials();
@@ -130,7 +199,8 @@ public sealed class AccountService(
             var user = await db.Users.SingleAsync(x => x.Id == current.Id, cancellationToken);
             if (passwords.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed) throw InvalidCredentials();
             user.PasswordHash = passwords.HashPassword(user, request.NewPassword);
-            await db.Sessions.Where(x => x.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+            var mine = CurrentSessionHash(principal);
+            await db.Sessions.Where(x => x.UserId == user.Id && x.IdHash != mine).ExecuteDeleteAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -163,10 +233,15 @@ public sealed class AccountService(
         finally { gate.Semaphore.Release(); }
     }
 
-    private ClaimsPrincipal NewSession(AppUser user)
+    private ClaimsPrincipal NewSession(AppUser user, string? device)
     {
         var sessionId = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
-        db.Sessions.Add(new UserSession { IdHash = HashSession(sessionId), UserId = user.Id, ExpiresAtUtc = clock.GetUtcNow().AddHours(8) });
+        var now = clock.GetUtcNow();
+        db.Sessions.Add(new UserSession
+        {
+            IdHash = HashSession(sessionId), UserId = user.Id, Device = device is { Length: > 256 } ? device[..256] : device,
+            CreatedAtUtc = now, LastUsedAtUtc = now, ExpiresAtUtc = now + SessionLifetime
+        });
         return new ClaimsPrincipal(new ClaimsIdentity([
             new Claim(ClaimTypes.NameIdentifier, user.Id), new Claim(ClaimTypes.Name, user.Username),
             new Claim(ClaimTypes.Role, user.IsOwner ? "Owner" : "Member"), new Claim("session", sessionId)
@@ -191,11 +266,14 @@ public sealed class AccountService(
 
     private static void ValidatePassword(string? password)
     {
-        if (password is null || password.Length is < 12 or > 128 || password.Any(char.IsControl))
-            throw new AppException("invalid_password", 400, "Use a password or passphrase of 12–128 characters.");
+        if (password is null || password.Length is < 1 or > 128 || password.Any(char.IsControl))
+            throw new AppException("invalid_password", 400, "Use a password of 1–128 characters.");
     }
+
+    private static string? CurrentSessionHash(ClaimsPrincipal principal) =>
+        principal.FindFirstValue("session") is { } id ? HashSession(id) : null;
 
     private static string HashSession(string id) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)));
     private static AppException InvalidCredentials() => new("invalid_credentials", 401, "The credentials are invalid or temporarily unavailable.");
-    public static UserDto ToDto(AppUser user) => new(user.Id, user.Username, user.DisplayName, user.IsOwner);
+    public static UserDto ToDto(AppUser user) => new(user.Id, user.Username, user.DisplayName, user.IsOwner, user.Email);
 }

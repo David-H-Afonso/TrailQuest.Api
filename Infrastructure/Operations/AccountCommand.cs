@@ -28,7 +28,7 @@ public sealed record AccountCommand(string Action, string Username, string Displ
         if (PasswordFromStdin) return await ReadSecretLineAsync(Console.In, cancellationToken);
         if (Console.IsInputRedirected)
             throw new InvalidOperationException("Use an interactive private console, or explicitly select Account:PasswordInput=stdin for managed secret input.");
-        Console.Write("New password (12–128 characters; hidden): ");
+        Console.Write("New password (1–128 characters; hidden): ");
         var password = ReadHidden();
         Console.Write("Repeat password (hidden): ");
         if (password != ReadHidden()) throw new InvalidOperationException("The passwords do not match. Nothing was changed.");

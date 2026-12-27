@@ -89,7 +89,7 @@ La pérdida máxima depende de tu última copia manual protegida; no se promete 
 
 ## Recuperar propietario y resolver problemas
 
-Con API parada, usa la consola privada anterior con `--Account:Action=recover-owner` y **el usuario propietario existente**. No convierte miembros en propietarios ni crea una puerta trasera; invalida sus sesiones anteriores. Cada miembro cambia su contraseña; no se anuncia recuperación por correo.
+Con API parada, usa la consola privada anterior con `--Account:Action=recover-owner` y **el usuario propietario existente**. No convierte miembros en propietarios ni crea una puerta trasera; invalida sus sesiones anteriores. Cada miembro cambia su contraseña, o el propietario le pone otra desde Ajustes; no se anuncia recuperación por correo.
 
 | Síntoma | Comprobar |
 | --- | --- |

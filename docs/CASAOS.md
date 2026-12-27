@@ -89,7 +89,7 @@ RPO is the last protected manual backup; no automated-backup SLA is claimed. Reh
 
 ## Owner recovery and troubleshooting
 
-With API stopped, repeat the private one-off console command using `--Account:Action=recover-owner` and the **existing owner's username**. It cannot promote a member or create a recovery backdoor, and revokes that owner's sessions. Members change their own passwords; no email reset is advertised.
+With API stopped, repeat the private one-off console command using `--Account:Action=recover-owner` and the **existing owner's username**. It cannot promote a member or create a recovery backdoor, and revokes that owner's sessions. Members change their own passwords, or the owner sets a new one from Settings; no email reset is advertised.
 
 | Symptom | Check |
 | --- | --- |

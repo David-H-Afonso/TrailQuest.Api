@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+Accounts can sign in with an optional email as well as the username. Sessions last one year, survive closing the browser and can be listed and closed one by one (`/api/v1/auth/sessions`). Changing a password closes the other sessions; the owner can set a new password for any account, which closes all of its sessions. Passwords only have to be non-empty (up to 128 characters). The `AddEmailAndSessionDetails` migration is additive and keeps the sessions already open.
+
 ## 1.0.0 — unreleased candidate
 
 First container-oriented release of the private activity archive and walking adventures. Independent API Git/image, .NET 10 LTS, safe offline owner bootstrap/recovery, persistent data/protection state, health probes, bounded archive reads/exports and complete dependency notices.
