@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1
+## 1.1.2
 
 Updates the pinned ASP.NET runtime base to .NET 10.0.16, which the image scanner requires. The application does not change.
 
