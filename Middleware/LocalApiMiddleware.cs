@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Mvc;
 using TrailQuest.Api.Application;
+using TrailQuest.Api.Controllers;
 using TrailQuest.Api.Infrastructure.Security;
 using TrailQuest.Api.Infrastructure.Operations;
 
@@ -36,7 +37,7 @@ public sealed class LocalApiMiddleware(RequestDelegate next, ILogger<LocalApiMid
             if ((origin.Length > 0 && !hosting.IsAllowedBrowserOrigin(context.Request, origin)) || context.Request.Headers["Sec-Fetch-Site"] == "cross-site")
                 throw new AppException("origin_rejected", 403, "Requests from another website are not allowed.");
             if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) &&
-                context.Request.Headers["X-TrailQuest-Client"] != "local-web")
+                !HouseholdController.IsServerCall(context.Request.Path) && context.Request.Headers["X-TrailQuest-Client"] != "local-web")
                 throw new AppException("client_header_required", 403, "The local client header is required for changes.");
             await next(context);
         }

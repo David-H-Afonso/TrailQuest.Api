@@ -383,6 +383,72 @@ namespace TrailQuest.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("health_documents", (string)null);
                 });
 
+            modelBuilder.Entity("TrailQuest.Api.Domain.Entities.HouseholdAccessToken", b =>
+                {
+                    b.Property<string>("TokenHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LinkId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TokenHash");
+
+                    b.HasIndex("LinkId");
+
+                    b.ToTable("household_access_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("TrailQuest.Api.Domain.Entities.HouseholdLink", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CodeChallenge")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("CodeExpiresAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CodeHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastUsedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RedirectUri")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RefreshTokenHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Scopes")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique();
+
+                    b.HasIndex("RefreshTokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("household_links", (string)null);
+                });
+
             modelBuilder.Entity("TrailQuest.Api.Domain.Entities.IntegrationGrant", b =>
                 {
                     b.Property<string>("Id")
@@ -672,6 +738,24 @@ namespace TrailQuest.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("TrailQuest.Api.Domain.Entities.ProfileSettings", null)
                         .WithMany()
                         .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TrailQuest.Api.Domain.Entities.HouseholdAccessToken", b =>
+                {
+                    b.HasOne("TrailQuest.Api.Domain.Entities.HouseholdLink", null)
+                        .WithMany()
+                        .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TrailQuest.Api.Domain.Entities.HouseholdLink", b =>
+                {
+                    b.HasOne("TrailQuest.Api.Domain.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

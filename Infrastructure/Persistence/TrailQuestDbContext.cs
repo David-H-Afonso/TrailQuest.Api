@@ -20,6 +20,8 @@ public sealed class TrailQuestDbContext(DbContextOptions<TrailQuestDbContext> op
     public DbSet<UserBlock> Blocks => Set<UserBlock>();
     public DbSet<SharedPost> Posts => Set<SharedPost>();
     public DbSet<IntegrationGrant> IntegrationGrants => Set<IntegrationGrant>();
+    public DbSet<HouseholdLink> HouseholdLinks => Set<HouseholdLink>();
+    public DbSet<HouseholdAccessToken> HouseholdAccessTokens => Set<HouseholdAccessToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,6 +68,19 @@ public sealed class TrailQuestDbContext(DbContextOptions<TrailQuestDbContext> op
             entity.ToTable("integration_grants");
             entity.HasIndex(x => x.TokenHash).IsUnique();
             entity.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<HouseholdLink>(entity =>
+        {
+            entity.ToTable("household_links");
+            entity.HasIndex(x => x.CodeHash).IsUnique();
+            entity.HasIndex(x => x.RefreshTokenHash).IsUnique();
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<HouseholdAccessToken>(entity =>
+        {
+            entity.ToTable("household_access_tokens");
+            entity.HasKey(x => x.TokenHash);
+            entity.HasOne<HouseholdLink>().WithMany().HasForeignKey(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<AppUser>(entity =>
         {

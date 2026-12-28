@@ -49,6 +49,7 @@ Copia `deploy/.env.example` a un `.env` privado e ignorado junto a Compose y rel
 | `TRAILQUEST_UID`, `TRAILQUEST_GID` | Propietario de los directorios reales montados en la API |
 | `TRAILQUEST_TIME_ZONE`, `TRAILQUEST_DEMO_ENABLED` | Zona del contenedor y activación expresa de los ejemplos |
 | `TRAILQUEST_ALLOW_LAN_HTTP`, `TRAILQUEST_LAN_HTTP_ORIGIN` | HTTP adicional por IP privada junto a HTTPS; desactivado/vacío por defecto |
+| `TRAILQUEST_HOUSEHOLD_REDIRECT_URIS` | Direcciones de retorno exactas de Household, separadas por comas; vacío desactiva el enlace |
 
 Las opciones nativas son `Data__Directory`, `Security__KeyDirectory`, `Hosting__AllowRemote`, `Hosting__PublicOrigin`, los `Hosting__KnownProxies__N` / `Hosting__KnownNetworks__N` numerados, `Hosting__AllowLanHttp`, `Hosting__LanHttpOrigin` opcional, `Hosting__LocalWebPort`, `Hosting__LocalApiPort`, `Demo__Enabled` y `Demo__FixturePath` opcional. Las claves de Garmin se introducen privadamente **en Ajustes de cada cuenta**, no en el contenedor. La importación periódica empieza apagada y requiere la elección expresa del usuario.
 

@@ -92,6 +92,18 @@ Create an application grant in Settings with a name, 1–90 day expiry and expli
 
 Use `Authorization: Bearer <application-grant>` from the consuming backend. Responses are versioned (`schemaVersion: 1`); the grant's user is the subject. Supplying another `userId` does not switch accounts. Browser login cookies cannot authenticate provider routes, and application grants cannot authenticate browser/account APIs. No upstream Garmin key/token is returned. Provider reads never sync Garmin. This is narrow delegated access, not an OAuth/OIDC server implementation.
 
+## Household account link
+
+`Household__RedirectUris` lists the exact callback URLs allowed to start a link, comma separated. Empty means linking is off. The signed-in person approves the request at `/integrations/household/authorize`; the code is single-use and requires PKCE S256.
+
+| Scope | Household reads |
+| --- | --- |
+| `profile.read` | Account ID and display name |
+| `steps.read` | Today's steps, goal and distance |
+| `journey.read` | Current adventure, progress and next checkpoint |
+
+`GET /api/integrations/household/v1/summary` returns only the parts whose scope was granted. Access tokens last 15 minutes; the refresh grant lasts until it is revoked from Household or from Settings. Both are stored as hashes. These tokens are not accepted by the browser or provider routes, and reads never sync Garmin.
+
 ## Identity plan — separate, not a fake SSO implementation
 
 Use an optional standard OpenID Connect provider later; keep local user/data IDs in each app. Link verified external `(issuer,subject)` identities to existing accounts explicitly. Names/emails are not stable matching keys. The chosen provider must issue a consistent cross-app identity or define controlled mappings when pairwise subject IDs differ.

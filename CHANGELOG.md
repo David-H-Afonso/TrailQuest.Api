@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+A person can link their account to Household from its Integrations page. Household only reads the display name, today's steps and goal, and the current adventure; health data, workouts, tracks and the Garmin key stay out of reach. The link has no time-based expiry and can be closed from either application. It stays off until `Household__RedirectUris` lists the exact callback address. The `AddHouseholdLinks` migration is additive.
+
 ## 1.1.2
 
 Updates the pinned ASP.NET runtime base to .NET 10.0.16, which the image scanner requires. The application does not change.

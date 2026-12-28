@@ -126,6 +126,7 @@ builder.Services.AddSingleton<DemoData>();
 builder.Services.AddScoped<HealthService>();
 builder.Services.AddScoped<GarminSyncService>();
 builder.Services.AddScoped<CommunityService>();
+builder.Services.AddScoped<HouseholdService>();
 builder.Services.AddSingleton<SyncCoordinator>();
 builder.Services.AddSingleton<ExportCoordinator>();
 builder.Services.AddHostedService<GarminSyncWorker>();
@@ -174,7 +175,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         }
     };
-}).AddScheme<AuthenticationSchemeOptions, IntegrationAuthentication>(IntegrationAuthentication.SchemeName, _ => { });
+}).AddScheme<AuthenticationSchemeOptions, IntegrationAuthentication>(IntegrationAuthentication.SchemeName, _ => { })
+    .AddScheme<AuthenticationSchemeOptions, HouseholdAuthentication>(HouseholdAuthentication.SchemeName, _ => { });
 builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
     .Configure<TimeProvider, HostingPolicy>((options, clock, policy) =>
     {
@@ -188,7 +190,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = 429;
     options.OnRejected = (context, cancellationToken) => new ValueTask(context.HttpContext.Response.WriteAsJsonAsync(
         new { code = "rate_limited", title = "Too many requests. Try again later.", status = 429 }, cancellationToken));
-    foreach (var (name, permits, minutes) in new[] { ("login", 10, 1), ("accounts", 12, 60), ("garmin", 4, 1), ("garmin-credentials", 3, 1), ("provider", 60, 1), ("community", 30, 1), ("export", 4, 1) })
+    foreach (var (name, permits, minutes) in new[] { ("login", 10, 1), ("accounts", 12, 60), ("garmin", 4, 1), ("garmin-credentials", 3, 1), ("provider", 60, 1), ("household", 60, 1), ("community", 30, 1), ("export", 4, 1) })
         options.AddPolicy(name, context => RateLimitPartition.GetFixedWindowLimiter(
             context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "local",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(minutes), QueueLimit = 0 }));

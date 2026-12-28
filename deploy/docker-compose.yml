@@ -21,6 +21,7 @@ services:
       Hosting__AllowLanHttp: ${TRAILQUEST_ALLOW_LAN_HTTP:-false}
       Hosting__LanHttpOrigin: ${TRAILQUEST_LAN_HTTP_ORIGIN:-}
       Hosting__KnownProxies__0: ${TRAILQUEST_WEB_IP:?Set the exact web-container IP}
+      Household__RedirectUris: ${TRAILQUEST_HOUSEHOLD_REDIRECT_URIS:-}
       Demo__Enabled: ${TRAILQUEST_DEMO_ENABLED:-false}
       TZ: ${TRAILQUEST_TIME_ZONE:-Etc/UTC}
       Logging__LogLevel__Microsoft.AspNetCore: Warning

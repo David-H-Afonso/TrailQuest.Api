@@ -49,6 +49,7 @@ Copy `deploy/.env.example` to a private, ignored `.env` next to Compose and fill
 | `TRAILQUEST_UID`, `TRAILQUEST_GID` | Runtime owner of the actual API bind-mount directories |
 | `TRAILQUEST_TIME_ZONE`, `TRAILQUEST_DEMO_ENABLED` | Container timezone and explicit optional demo opt-in |
 | `TRAILQUEST_ALLOW_LAN_HTTP`, `TRAILQUEST_LAN_HTTP_ORIGIN` | Optional extra private-IP HTTP access alongside HTTPS; default off/empty |
+| `TRAILQUEST_HOUSEHOLD_REDIRECT_URIS` | Exact Household callback URLs, comma separated; empty disables linking |
 
 Native API names are `Data__Directory`, `Security__KeyDirectory`, `Hosting__AllowRemote`, `Hosting__PublicOrigin`, numbered `Hosting__KnownProxies__N` / `Hosting__KnownNetworks__N`, `Hosting__AllowLanHttp`, optional `Hosting__LanHttpOrigin`, `Hosting__LocalWebPort`, `Hosting__LocalApiPort`, `Demo__Enabled` and optional `Demo__FixturePath`. Garmin credentials are entered privately **inside each user's settings**, not in this configuration. Periodic Garmin import starts disabled and requires that user's explicit opt-in.
 
